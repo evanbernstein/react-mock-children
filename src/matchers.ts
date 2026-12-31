@@ -1,7 +1,7 @@
 import type {MatcherState} from 'vitest';
-import {describeFailure, getRendered, hasStub, queryAllRendered} from './queries';
-import {type Component, componentName} from './registry';
-import {propsTesters} from './strictEquality';
+import {describeFailure, getRendered, hasStub, queryAllRendered} from './queries.ts';
+import {type Component, componentName} from './registry.ts';
+import {propsTesters} from './strictEquality.ts';
 
 /**
  * A component without a stub never records an instance, so without this check a forgotten

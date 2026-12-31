@@ -1,19 +1,46 @@
 {
   "name": "react-mock-children",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Unit-test a React component with its children mocked, and assert on the exact props it passes them.",
+  "keywords": [
+    "react",
+    "vitest",
+    "testing",
+    "testing-library",
+    "unit-testing",
+    "mock",
+    "matchers"
+  ],
   "license": "MIT",
+  "author": "Evan Bernstein",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/evanbernstein/react-mock-children.git"
+  },
+  "homepage": "https://github.com/evanbernstein/react-mock-children#readme",
+  "bugs": "https://github.com/evanbernstein/react-mock-children/issues",
   "type": "module",
   "packageManager": "bun@1.3.6",
   "exports": {
-    ".": "./src/index.ts",
-    "./vitest": "./src/vitest.ts"
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./vitest": {
+      "types": "./dist/vitest.d.ts",
+      "default": "./dist/vitest.js"
+    }
   },
+  "files": [
+    "dist"
+  ],
   "scripts": {
+    "build": "rm -rf dist && tsc --project tsconfig.build.json",
     "test": "vitest run",
     "check-types": "tsc --noEmit",
     "lint": "biome check .",
-    "all-tests": "bun run check-types && bun run test && bun run lint"
+    "all-tests": "bun run check-types && bun run build && bun run test && bun run lint",
+    "prepack": "bun run build"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.8",

@@ -9,7 +9,7 @@ import {
   mountedElements,
   renderFunction,
   stubImplementations,
-} from './registry';
+} from './registry.ts';
 
 /**
  * Installs a recording stub on each automocked component, so the test can render a parent
