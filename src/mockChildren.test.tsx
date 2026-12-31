@@ -51,16 +51,16 @@ function renderedLabels() {
 
 describe('mockChildren', () => {
   /** Guards against silently rendering a real component the test believed was mocked. */
-  it('throws for a component that was not mocked, naming it and pointing at vi.mock', () => {
+  it('throws for a component that was not mocked, naming it and both ways to mock it', () => {
     expect(() => mockChildren(Greeting)).toThrow(
-      /mockChildren: Greeting is not mocked\. Add vi\.mock\('<path to the module that exports Greeting>'\)/,
+      /mockChildren: Greeting is not mocked\. Add mockChildrenPlugin\(\) from 'react-mock-children\/plugin' to your Vitest config, or add vi\.mock\('<path to the module that exports Greeting>'\)/,
     );
   });
 
   /** Listing every unmocked component at once saves a fix-and-rerun cycle per component. */
   it('names every unmocked component in one error', () => {
     expect(() => mockChildren(Greeting, Item, ItemList)).toThrow(
-      /mockChildren: Greeting and ItemList are not mocked\. Add vi\.mock\('<path to the module that exports each>'\)/,
+      /mockChildren: Greeting and ItemList are not mocked\. Add mockChildrenPlugin\(\) from 'react-mock-children\/plugin' to your Vitest config, or add vi\.mock\('<path to the module that exports each>'\)/,
     );
   });
 
