@@ -6,9 +6,9 @@ expect.extend({toBeRendered, toBeRenderedWith, toBeRenderedWithEach});
 
 /** The component matchers as a test sees them, with expected props typed from the component. */
 type ComponentMatchers<Props> = {
-  /** Passes when exactly one instance is rendered and its props strictly equal these. */
+  /** Passes when exactly one instance is rendered and its props equal these. */
   toBeRenderedWith: (props: Props) => void;
-  /** Passes when the props of every instance, in DOM order, strictly equal these. */
+  /** Passes when the props of every instance, in DOM order, equal these. */
   toBeRenderedWithEach: (props: Props[]) => void;
   /** Passes when at least one instance is rendered. */
   toBeRendered: () => void;

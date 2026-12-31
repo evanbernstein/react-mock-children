@@ -1,6 +1,6 @@
 {
   "name": "react-mock-children",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Unit-test a React component with its children mocked, and assert on the exact props it passes them.",
   "keywords": [
     "react",

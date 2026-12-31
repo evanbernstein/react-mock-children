@@ -1,15 +1,17 @@
 import {render} from '@testing-library/react';
+import {Detail} from './__fixtures__/Detail';
 import {Greeting} from './__fixtures__/Greeting';
 import {Item} from './__fixtures__/Item';
 import {Panel} from './__fixtures__/Panel';
 import {MemoItem} from './__fixtures__/Wrapped';
 import {mockChildren} from './index';
 
+vi.mock('./__fixtures__/Detail');
 vi.mock('./__fixtures__/Item');
 vi.mock('./__fixtures__/Panel');
 vi.mock('./__fixtures__/Wrapped');
 
-mockChildren(Item, Panel, MemoItem);
+mockChildren(Detail, Item, Panel, MemoItem);
 
 /** A value object, to tell a class instance apart from a plain object with the same fields. */
 class Details {
@@ -18,7 +20,7 @@ class Details {
 
 describe('toBeRenderedWith', () => {
   /** The everyday assertion: the one child got exactly these props. */
-  it('passes for strictly equal props', () => {
+  it('passes for equal props', () => {
     render(<Item label="a" details={{count: 1}} />);
 
     expect(Item).toBeRenderedWith({label: 'a', details: {count: 1}});
@@ -32,16 +34,67 @@ describe('toBeRenderedWith', () => {
       expect.objectContaining({actual: {label: 'a'}, expected: {label: 'b'}}),
     );
     expect(() => expect(Item).toBeRenderedWith({label: 'b'})).toThrow(
-      'Expected the props of Item to strictly equal the expected props.',
+      'Expected the props of Item to equal the expected props.',
     );
   });
 
-  /** An explicit undefined is a different call from leaving the prop out. */
-  it('tells an undefined prop from a missing one', () => {
-    render(<Item label="a" onSelect={undefined} />);
+  /** A component cannot tell the two apart in practice, so a test should not depend on which one the parent wrote. */
+  it.each([
+    ['a prop', {onSelect: undefined}, {}],
+    ['a nested key', {details: {count: 1, note: undefined}}, {details: {count: 1}}],
+    ['a key in a list', {details: [{id: 1, note: undefined}]}, {details: [{id: 1}]}],
+    ['a prop of JSX', {details: <b title={undefined}>hi</b>}, {details: <b>hi</b>}],
+  ])('treats %s set to undefined as missing, on either side', (_, explicit, missing) => {
+    const {rerender} = render(<Detail label="a" {...explicit} />);
+    expect(Detail).toBeRenderedWith({label: 'a', ...missing});
 
-    expect(Item).toBeRenderedWith({label: 'a', onSelect: undefined});
-    expect(() => expect(Item).toBeRenderedWith({label: 'a'})).toThrow(/strictly equal/);
+    rerender(<Detail label="a" {...missing} />);
+    expect(Detail).toBeRenderedWith({label: 'a', ...explicit});
+  });
+
+  /** Only a missing value is forgiven: a real one on either side is still a difference. */
+  it.each([
+    ['a value where undefined is expected', {details: 11}, {details: undefined}],
+    ['undefined where a value is expected', {details: undefined}, {details: 11}],
+    ['a value where nothing is expected', {details: 11}, {}],
+    ['null where nothing is expected', {details: null}, {}],
+    ['a longer list', {details: [1, undefined]}, {details: [1]}],
+  ])('fails for %s', (_, received, expected) => {
+    render(<Detail label="a" {...received} />);
+
+    expect(() => expect(Detail).toBeRenderedWith({label: 'a', ...expected})).toThrow(
+      /to equal the expected props/,
+    );
+  });
+
+  /** Props may refer to themselves, and a failure must still end in a diff. */
+  it('fails normally for props that contain a cycle', () => {
+    const cyclic = (): Record<string, unknown> => {
+      const node: Record<string, unknown> = {};
+      node.self = node;
+      return node;
+    };
+    render(<Detail label="a" details={cyclic()} />);
+
+    expect(() => expect(Detail).toBeRenderedWith({label: 'b', details: cyclic()})).toThrow(
+      /to equal the expected props/,
+    );
+  });
+
+  /** objectContaining is how a test checks less, so its failure shows only the props the test named. */
+  it('shows only the named props when objectContaining fails', () => {
+    render(<Detail label="a" details={{approver: 'Ann', board: 'large'}} />);
+
+    expect(() =>
+      expect(Detail).toBeRenderedWith(
+        expect.objectContaining({details: expect.objectContaining({approver: 'Bob'})}),
+      ),
+    ).toThrow(
+      expect.objectContaining({
+        actual: {details: {approver: 'Ann'}},
+        expected: {details: {approver: 'Bob'}},
+      }),
+    );
   });
 
   /** A look-alike object must not pass for the class the component was given. */
@@ -50,7 +103,7 @@ describe('toBeRenderedWith', () => {
 
     expect(Item).toBeRenderedWith({label: 'a', details: new Details()});
     expect(() => expect(Item).toBeRenderedWith({label: 'a', details: {count: 1}})).toThrow(
-      /strictly equal/,
+      /to equal the expected props/,
     );
   });
 
@@ -71,8 +124,8 @@ describe('toBeRenderedWith', () => {
     ['tag', <i key="x">hi</i>],
     ['key', <b key="y">hi</b>],
     [
-      'an extra undefined prop',
-      <b key="x" title={undefined}>
+      'an extra prop',
+      <b key="x" title="t">
         hi
       </b>,
     ],
@@ -83,7 +136,9 @@ describe('toBeRenderedWith', () => {
       </Panel>,
     );
 
-    expect(() => expect(Panel).toBeRenderedWith({title: 't', children})).toThrow(/strictly equal/);
+    expect(() => expect(Panel).toBeRenderedWith({title: 't', children})).toThrow(
+      /to equal the expected props/,
+    );
   });
 
   /** Callbacks and generated values are matched by shape. */
@@ -97,7 +152,7 @@ describe('toBeRenderedWith', () => {
     });
     expect(() =>
       expect(Item).toBeRenderedWith({label: 'abc', onSelect: expect.any(String)}),
-    ).toThrow(/strictly equal/);
+    ).toThrow(/to equal the expected props/);
   });
 
   /** A matcher has to work however deep it sits, including inside an element. */
@@ -151,6 +206,11 @@ describe('toBeRenderedWithEach', () => {
   /** Lists are asserted in one line, in the order the user sees them. */
   it('passes for every instance in DOM order', () => {
     expect(Item).toBeRenderedWithEach([{label: 'a'}, {label: 'b'}]);
+  });
+
+  /** The list form compares each instance the way the single form does. */
+  it('treats a prop set to undefined as missing', () => {
+    expect(Item).toBeRenderedWithEach([{label: 'a', onSelect: undefined}, {label: 'b'}]);
   });
 
   /** A wrong order or a wrong length is a bug in the parent. */
