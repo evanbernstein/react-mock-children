@@ -6,3 +6,5 @@ export {
   queryRendered,
 } from './queries';
 export type {RenderedElement} from './registry';
+export {setup} from './setup';
+export {triggerCallback} from './triggerCallback';
