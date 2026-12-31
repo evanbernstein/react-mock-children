@@ -1,5 +1,7 @@
 # react-mock-children
 
+[![npm version](https://img.shields.io/npm/v/react-mock-children)](https://www.npmjs.com/package/react-mock-children)
+[![npm downloads](https://img.shields.io/npm/dm/react-mock-children)](https://www.npmjs.com/package/react-mock-children)
 [![CI](https://github.com/evanbernstein/react-mock-children/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/evanbernstein/react-mock-children/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/github/license/evanbernstein/react-mock-children)](LICENSE)
 [![Renovate enabled](https://img.shields.io/badge/renovate-enabled-brightgreen?logo=renovate)](https://github.com/evanbernstein/react-mock-children/issues/4)
@@ -7,8 +9,6 @@
 Unit test a React component with its children mocked, and assert on the exact props it passes them.
 
 For React 19 and Vitest 4 or 5, with [Testing Library](https://testing-library.com/docs/react-testing-library/intro/).
-
-> Not on npm yet. The first release is on its way.
 
 ## Example
 

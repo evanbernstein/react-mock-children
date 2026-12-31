@@ -7,7 +7,7 @@ import {
   mountedElements,
   renderFunction,
   stubImplementations,
-} from './registry';
+} from './registry.ts';
 
 /** Props to match: keys must be real prop names, values may be asymmetric matchers. */
 type PartialProps<Props> = {[Key in keyof Props]?: unknown};

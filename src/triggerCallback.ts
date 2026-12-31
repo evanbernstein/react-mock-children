@@ -1,6 +1,6 @@
 import {act} from '@testing-library/react';
-import {describeInstances, getRendered} from './queries';
-import {type Component, componentName} from './registry';
+import {describeInstances, getRendered} from './queries.ts';
+import {type Component, componentName} from './registry.ts';
 
 type AnyFunction = (...args: never[]) => unknown;
 

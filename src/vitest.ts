@@ -1,6 +1,6 @@
 import type {JSX, ReactNode} from 'react';
 import {type Assertion, expect} from 'vitest';
-import {toBeRendered, toBeRenderedWith, toBeRenderedWithEach} from './matchers';
+import {toBeRendered, toBeRenderedWith, toBeRenderedWithEach} from './matchers.ts';
 
 expect.extend({toBeRendered, toBeRenderedWith, toBeRenderedWithEach});
 
