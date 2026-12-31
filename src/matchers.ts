@@ -1,7 +1,8 @@
 import type {MatcherState} from 'vitest';
+import {propsTesters} from './propsEquality.ts';
 import {describeFailure, getRendered, hasStub, queryAllRendered} from './queries.ts';
 import {type Component, componentName} from './registry.ts';
-import {propsTesters} from './strictEquality.ts';
+import {relevantProps} from './relevantProps.ts';
 
 /**
  * A component without a stub never records an instance, so without this check a forgotten
@@ -21,7 +22,7 @@ function rejectNegation(state: MatcherState, matcher: string, component: Compone
   );
 }
 
-/** The outcome of a strict props comparison, carrying both sides so Vitest can print their diff. */
+/** The outcome of comparing props, carrying both sides so Vitest can print their diff. */
 function compareProps(
   state: MatcherState,
   component: Component,
@@ -29,12 +30,11 @@ function compareProps(
   expected: unknown,
 ) {
   const testers = [...state.customTesters, ...propsTesters, state.utils.iterableEquality];
+  const pass = state.equals(actual, expected, testers);
   return {
-    pass: state.equals(actual, expected, testers, true),
-    message: () =>
-      `Expected the props of ${componentName(component)} to strictly equal the expected props.`,
-    actual,
-    expected,
+    pass,
+    message: () => `Expected the props of ${componentName(component)} to equal the expected props.`,
+    ...(pass ? {actual, expected} : relevantProps(actual, expected)),
   };
 }
 

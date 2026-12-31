@@ -1,5 +1,7 @@
 import {inspect} from 'node:util';
 import {expect, vi} from 'vitest';
+import {type AsymmetricMatcher, isAsymmetricMatcher} from './asymmetricMatcher.ts';
+import {isPlainObject} from './isPlainObject.ts';
 import {
   type Component,
   type RenderedElement,
@@ -11,25 +13,6 @@ import {
 
 /** Props to match: keys must be real prop names, values may be asymmetric matchers. */
 type PartialProps<Props> = {[Key in keyof Props]?: unknown};
-
-const asymmetricMatcherTag = Symbol.for('jest.asymmetricMatcher');
-
-type AsymmetricMatcher = {
-  $$typeof: symbol;
-  sample?: unknown;
-  toAsymmetricMatcher?: () => string;
-  toString: () => string;
-};
-
-/** Recognizes Vitest and Jest matchers by their shared tag, since their classes are not exported. */
-function isAsymmetricMatcher(value: unknown): value is AsymmetricMatcher {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    '$$typeof' in value &&
-    value.$$typeof === asymmetricMatcherTag
-  );
-}
 
 /**
  * Matchers print as their internals (sample, inverse, a symbol tag) under util.inspect, which
@@ -50,11 +33,7 @@ function withReadableMatchers(value: unknown): unknown {
     return {[inspect.custom]: () => text};
   }
   if (Array.isArray(value)) return value.map(withReadableMatchers);
-  if (
-    typeof value === 'object' &&
-    value !== null &&
-    Object.getPrototypeOf(value) === Object.prototype
-  ) {
+  if (isPlainObject(value)) {
     return Object.fromEntries(
       Object.entries(value).map(([key, entry]) => [key, withReadableMatchers(entry)]),
     );

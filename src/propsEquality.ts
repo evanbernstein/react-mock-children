@@ -12,12 +12,12 @@ const reactElementTester: Tester = function (first, second, customTesters) {
   if (!isValidElement(first) || !isValidElement(second)) return undefined;
   return (
     first.key === second.key &&
-    this.equals(first.type, second.type, customTesters, true) &&
-    this.equals(first.props, second.props, customTesters, true)
+    this.equals(first.type, second.type, customTesters) &&
+    this.equals(first.props, second.props, customTesters)
   );
 };
 
-/** Strict equality checks fields only, so this keeps a class instance from equalling a look-alike object. */
+/** Vitest's equality checks fields only, so this keeps a class instance from equalling a look-alike object. */
 const sameConstructorTester: Tester = (first, second) =>
   typeof first === 'object' &&
   typeof second === 'object' &&
@@ -27,5 +27,5 @@ const sameConstructorTester: Tester = (first, second) =>
     ? false
     : undefined;
 
-/** The testers that, added to a strict comparison, make it suit React props. */
+/** The testers that, added to Vitest's equality, make it suit React props. */
 export const propsTesters: Tester[] = [reactElementTester, sameConstructorTester];

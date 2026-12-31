@@ -129,7 +129,8 @@ Function components work, bare or wrapped in `memo` or `forwardRef`.
 | `expect(Card).toBeRenderedWithEach([props, ...])` | the `Card`s on the page have these props, in page order |
 
 - **They look at the page as it is now**, not at past renders.
-- **Props are compared strictly.** A missing or extra prop fails, even if its value is `undefined`. Use Vitest's `expect.any(Function)`, `expect.objectContaining(...)` and similar for values you don't want to spell out.
+- **All props are compared.** A missing, extra or different prop fails, except that a prop set to `undefined` counts as missing. The same goes for objects inside props.
+- **To check less, use Vitest's own helpers**: `expect.any(Function)` for a value you don't want to spell out, or `expect.objectContaining({...})` around the props to check only the ones you name. A failure then shows only those.
 - **JSX props can be written out again in the test.** They are compared by type, key and props.
 - **A component without `mockChildren` throws**, so a forgotten call can't make `.not.toBeRendered()` pass.
 - **`toBeRenderedWith` and `toBeRenderedWithEach` have no `.not` form**, because it would be ambiguous. Use `.not.toBeRendered()`, or `queryRendered` with the props that should be absent.
@@ -137,7 +138,7 @@ Function components work, bare or wrapped in `memo` or `forwardRef`.
 When props differ, the test fails with a diff of them:
 
 ```diff
-Error: Expected the props of ConfirmDialog to strictly equal the expected props.
+Error: Expected the props of ConfirmDialog to equal the expected props.
 
 - Expected
 + Received
