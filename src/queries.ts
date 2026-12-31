@@ -1,7 +1,6 @@
-import {inspect} from 'node:util';
-import {expect, vi} from 'vitest';
-import {type AsymmetricMatcher, isAsymmetricMatcher} from './asymmetricMatcher.ts';
-import {isPlainObject} from './isPlainObject.ts';
+import {vi} from 'vitest';
+import {describeFailure} from './messages.ts';
+import {hasPartialProps} from './propsEquality.ts';
 import {
   type Component,
   type RenderedElement,
@@ -14,43 +13,10 @@ import {
 /** Props to match: keys must be real prop names, values may be asymmetric matchers. */
 type PartialProps<Props> = {[Key in keyof Props]?: unknown};
 
-/**
- * Matchers print as their internals (sample, inverse, a symbol tag) under util.inspect, which
- * buries the part a failing test needs. Vitest's own readable form is `toAsymmetricMatcher()`
- * (`Any<Function>`); matchers that lack it only have a bare class name from `toString()`, so
- * their sample is appended.
- */
-function describeMatcher(matcher: AsymmetricMatcher): string {
-  if (matcher.toAsymmetricMatcher) return matcher.toAsymmetricMatcher();
-  const name = matcher.toString();
-  return matcher.sample === undefined ? name : `${name} ${format(matcher.sample)}`;
-}
-
-/** Copies plain objects and arrays, swapping each asymmetric matcher for a stand-in that inspect prints as readable text. */
-function withReadableMatchers(value: unknown): unknown {
-  if (isAsymmetricMatcher(value)) {
-    const text = describeMatcher(value);
-    return {[inspect.custom]: () => text};
-  }
-  if (Array.isArray(value)) return value.map(withReadableMatchers);
-  if (isPlainObject(value)) {
-    return Object.fromEntries(
-      Object.entries(value).map(([key, entry]) => [key, withReadableMatchers(entry)]),
-    );
-  }
-  return value;
-}
-
-/** One-line rendering of props or a partial for error messages, so a failing query shows what it compared. */
-function format(value: unknown): string {
-  return inspect(withReadableMatchers(value), {depth: 4, compact: true, breakLength: Infinity});
-}
-
 /** Every mounted stub of the component, in DOM order. */
 function renderedOf(component: Component): RenderedElement<object>[] {
-  const target = renderFunction(component);
-  const elements = target && mountedElements.get(target);
-  return [...(elements ?? [])].sort((first, second) =>
+  const elements = mountedElements.get(requireStub(component)) ?? [];
+  return [...elements].sort((first, second) =>
     first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1,
   );
 }
@@ -69,8 +35,9 @@ function findMatches<Props>(
   allowed: Allowed,
 ): RenderedElement<Props>[] {
   const rendered = renderedOf(component);
-  const matcher = partialProps ? expect.objectContaining(partialProps as object) : undefined;
-  const matches = rendered.filter(({props}) => !matcher || matcher.asymmetricMatch(props));
+  const matches = rendered.filter(
+    ({props}) => !partialProps || hasPartialProps(props, partialProps),
+  );
   if (matches.length < allowed.minimum || matches.length > allowed.maximum) {
     throw new Error(
       describeFailure(component, partialProps, allowed.description, matches.length, rendered),
@@ -79,34 +46,17 @@ function findMatches<Props>(
   return matches as RenderedElement<Props>[];
 }
 
-/** True when the component's current mock implementation is one mockChildren installed. */
-export function hasStub(component: Component): boolean {
+/**
+ * A component without a stub never records an instance, so without this check a forgotten
+ * mockChildren call would make every check that the component is absent pass. Returns the function
+ * its instances are recorded under.
+ */
+export function requireStub(component: Component): Component {
   const target = renderFunction(component);
-  if (!vi.isMockFunction(target)) return false;
-  const implementation = target.getMockImplementation();
-  return implementation !== undefined && stubImplementations.has(implementation);
-}
-
-/** Lists what did render, so every error that concerns a component's instances shows their props alike. */
-export function describeInstances(component: Component, rendered: {props: unknown}[]): string {
-  const lines = rendered.map(({props}) => `  ${format(props)}`).join('\n');
-  return `Rendered ${componentName(component)} instances:\n${lines}`;
-}
-
-/** Builds the error for a query whose match count was out of range; lists what did render so the test author can see why nothing matched. */
-export function describeFailure<Props>(
-  component: Component<Props>,
-  partialProps: PartialProps<Props> | undefined,
-  quantity: string,
-  found: number,
-  rendered: {props: object}[],
-): string {
+  const implementation = vi.isMockFunction(target) ? target.getMockImplementation() : undefined;
+  if (target && implementation && stubImplementations.has(implementation)) return target;
   const name = componentName(component);
-  const matching = partialProps ? ` matching ${format(partialProps)}` : '';
-  const header = `Expected ${quantity} rendered ${name}${matching}, found ${found}.`;
-  if (rendered.length > 0) return `${header} ${describeInstances(component, rendered)}`;
-  const hint = hasStub(component) ? '' : ` Did you call mockChildren(${name})?`;
-  return `${header} No ${name} is rendered.${hint}`;
+  throw new Error(`${name} is not stubbed. Did you call mockChildren(${name})?`);
 }
 
 /** Returns the one rendered child matching the partial props; throws on zero or several, so a test never acts on the wrong instance. */

@@ -9,6 +9,10 @@ type Node = {type: string};
 type Identifier = Node & {name: string};
 type MemberExpression = Node & {object: Node; property: Node};
 type CallExpression = Node & {callee: Node; arguments: Node[]};
+type ImportExpression = Node & {source: Node};
+type AwaitExpression = Node & {argument: Node};
+type Literal = Node & {value: unknown};
+type TemplateLiteral = Node & {quasis: {value: {cooked: string}}[]};
 type ImportSpecifier = Node & {local: Identifier; imported?: Identifier};
 type ImportDeclaration = Node & {source: {value: string}; specifiers: ImportSpecifier[]};
 
@@ -32,19 +36,24 @@ export function mockChildrenPlugin(): Plugin {
     name: `react-mock-children@${version}`,
     // Without `enforce`, this runs after TypeScript and JSX are compiled, so `parse` can read the
     // file, and before Vitest moves the vi.mock calls.
-    transform(code, id) {
+    async transform(code, id) {
       if (!scriptFile.test(id) || !code.includes('react-mock-children')) return;
       const body = this.parse(code).body as Node[];
       const importedNames = findImportedNames(body);
-      const modules = findMockedModules(body, importedNames);
-      if (modules.size === 0) return;
+      // Resolved, because one file can be reached by several paths.
+      const resolve = async (path: string) => (await this.resolve(path, id))?.id ?? path;
+      const writtenMocks = new Set(await Promise.all(findWrittenMocks(body).map(resolve)));
+      const modules: string[] = [];
+      for (const path of findMockedModules(body, importedNames)) {
+        if (!writtenMocks.has(await resolve(path))) modules.push(path);
+      }
+      if (modules.length === 0) return;
       // Vitest only moves calls on its own `vi` or `vitest`, so a `vi` from another module won't do.
       const viSource = importedNames.get('vi')?.source;
       const name = viSource === undefined || viSource === 'vitest' ? 'vi' : 'vitest';
       const importName =
         importedNames.get(name)?.source === 'vitest' ? '' : `import {${name}} from 'vitest';`;
-      const mocks = [...modules].map((path) => `${name}.mock(${JSON.stringify(path)});`).join('');
-      // First, because Vitest keeps the last mock of a module: one written in the test then wins.
+      const mocks = modules.map((path) => `${name}.mock(${JSON.stringify(path)});`).join('');
       // On the first line, so that errors still point at the right lines of the test.
       return {code: `${importName}${mocks}${code}`, map: null};
     },
@@ -65,14 +74,18 @@ function findImportedNames(body: Node[]): Map<string, ImportedName> {
   return importedNames;
 }
 
+/** Finds the calls that are statements of their own at the top level of the module. */
+function findTopLevelCalls(body: Node[]): CallExpression[] {
+  return body
+    .filter((statement) => statement.type === 'ExpressionStatement')
+    .map((statement) => (statement as Node & {expression: Node}).expression)
+    .filter((expression) => expression.type === 'CallExpression') as CallExpression[];
+}
+
 /** Finds the modules that the components in top-level mockChildren calls are imported from. */
 function findMockedModules(body: Node[], importedNames: Map<string, ImportedName>): Set<string> {
   const modules = new Set<string>();
-  for (const statement of body) {
-    if (statement.type !== 'ExpressionStatement') continue;
-    const {expression} = statement as Node & {expression: Node};
-    if (expression.type !== 'CallExpression') continue;
-    const call = expression as CallExpression;
+  for (const call of findTopLevelCalls(body)) {
     if (!isMockChildren(call.callee, importedNames)) continue;
     for (const component of call.arguments) {
       const source = importedNames.get(rootName(component))?.source;
@@ -80,6 +93,39 @@ function findMockedModules(body: Node[], importedNames: Map<string, ImportedName
     }
   }
   return modules;
+}
+
+/**
+ * Finds the paths that the test passes to vi.mock itself. It must keep its own mock, and Vitest 4
+ * applies two mocks of one module in no fixed order. Searches nested code too, because Vitest 4 also
+ * moves a call from there to the top.
+ */
+function findWrittenMocks(tree: unknown): string[] {
+  if (typeof tree !== 'object' || tree === null) return [];
+  const nested = Object.values(tree).flatMap(findWrittenMocks);
+  const {type, callee, arguments: [module] = []} = tree as Partial<CallExpression>;
+  if (type !== 'CallExpression' || !callee || !module) return nested;
+  const {property} = callee as Partial<MemberExpression>;
+  if (!['vi', 'vitest'].includes(rootName(callee))) return nested;
+  if ((property as Identifier | undefined)?.name !== 'mock') return nested;
+  const path = fixedText(importedPath(module));
+  return path === undefined ? nested : [path, ...nested];
+}
+
+/** The path in `import('./Card')`, awaited or not, or the node itself when it is no import. */
+function importedPath(node: Node): Node {
+  if (node.type === 'AwaitExpression') return importedPath((node as AwaitExpression).argument);
+  return node.type === 'ImportExpression' ? (node as ImportExpression).source : node;
+}
+
+/** The text of a string or of a template without expressions, or undefined for anything else. */
+function fixedText(node: Node): string | undefined {
+  if (node.type === 'TemplateLiteral') {
+    const {quasis} = node as TemplateLiteral;
+    return quasis.length === 1 ? quasis[0]?.value.cooked : undefined;
+  }
+  const {value} = node as Literal;
+  return typeof value === 'string' ? value : undefined;
 }
 
 /** Recognizes this library's mockChildren under any name it is imported by. */

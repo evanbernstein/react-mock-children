@@ -1,29 +1,39 @@
 import {render} from '@testing-library/react';
+import {Detail} from './__fixtures__/Detail';
+import {Greeting} from './__fixtures__/Greeting';
 import {Item} from './__fixtures__/Item';
 import {Item as OtherItem} from './__fixtures__/OtherItem';
 import {Panel} from './__fixtures__/Panel';
 import {getAllRendered, getRendered, mockChildren, queryAllRendered, queryRendered} from './index';
 
+vi.mock('./__fixtures__/Detail');
 vi.mock('./__fixtures__/Item');
 vi.mock('./__fixtures__/OtherItem');
 vi.mock('./__fixtures__/Panel');
 
-mockChildren(Item, OtherItem);
+mockChildren(Detail, Item, OtherItem, Panel);
 
-/** Renders three Items whose props differ in a way the partial-matching tests can select on. */
-function renderThree() {
-  render(
-    <>
-      <Item label="a" details={{count: 1}} onSelect={() => {}} />
-      <Item label="b" details={{count: 2}} />
-      <Item label="c" details={{count: 2}} />
-    </>,
+/** A parent, because React records on JSX which component created it, and a test's own JSX has none. */
+function BoldPanel() {
+  return (
+    <Panel title="t">
+      <b>hi</b>
+    </Panel>
   );
 }
 
 describe('queries', () => {
   describe('with three items rendered', () => {
-    beforeEach(renderThree);
+    // Their props differ in a way the partial-matching tests can select on.
+    beforeEach(() => {
+      render(
+        <>
+          <Item label="a" details={{count: 1}} onSelect={() => {}} />
+          <Item label="b" details={{count: 2}} />
+          <Item label="c" details={{count: 2}} />
+        </>,
+      );
+    });
 
     /** Proves a misspelled prop key in a partial is caught at compile time. */
     it('rejects a partial with a non-existent prop key', () => {
@@ -120,16 +130,92 @@ describe('queries', () => {
     });
   });
 
-  describe('missing-stub hint', () => {
-    /** When nothing rendered and a stub exists, the hint would mislead, so it is absent. */
-    it('says no instance is rendered without the hint for a stubbed component', () => {
+  /** Queries are how a test checks that a child is absent, so a wrong comparison would pass for free. */
+  describe('comparing like the matchers', () => {
+    /** Elements written twice differ only in React's bookkeeping. */
+    it('matches JSX props', () => {
+      render(<BoldPanel />);
+
+      expect(queryRendered(Panel, {children: <b>hi</b>})).not.toBeNull();
+      expect(queryRendered(Panel, {children: <b>bye</b>})).toBeNull();
+    });
+
+    /** Vitest's plain equality sees no fields on these, so any two would match. */
+    it.each([
+      ['a Map', new Map([['a', 1]]), new Map([['a', 1]]), new Map([['a', 2]])],
+      ['a Set', new Set([1]), new Set([1]), new Set([2])],
+      ['a class instance', new Date(0), new Date(0), {}],
+    ])('tells %s from a different one', (_, details, same, different) => {
+      render(<Detail label="a" details={details} />);
+
+      expect(queryRendered(Detail, {details: same})).not.toBeNull();
+      expect(queryRendered(Detail, {details: different})).toBeNull();
+    });
+  });
+
+  /** The matchers take objectContaining around all the props, so a test may well pass it here too. */
+  it('accepts objectContaining around the props', () => {
+    render(<Item label="a" />);
+
+    expect(queryRendered(Item, expect.objectContaining({label: 'a'}))).not.toBeNull();
+    expect(queryRendered(Item, expect.objectContaining({label: 'b'}))).toBeNull();
+  });
+
+  describe('error messages', () => {
+    /** A wrong import leaves a component undefined, and the error must still show the props. */
+    it('prints JSX of an undefined component', () => {
+      const Missing = undefined as unknown as typeof Greeting;
+      render(<Detail label="a" details={<Missing name="Ann" />} />);
+
+      expect(() => getRendered(Detail, {label: 'z'})).toThrow(
+        "{ label: 'a', details: <undefined { name: 'Ann' } /> }",
+      );
+    });
+
+    /** With nothing on the page there are no props to list, so the message says that instead. */
+    it('says that no instance is rendered', () => {
       expect(() => getRendered(Item)).toThrow(/found 0\. No Item is rendered\.$/);
     });
 
-    /** When the component has no stub, the likely cause is a forgotten mockChildren call. */
-    it('suggests mockChildren for a component without a stub', () => {
-      expect(() => getRendered(Panel)).toThrow(
-        /found 0\. No Panel is rendered\. Did you call mockChildren\(Panel\)\?/,
+    /** React elements hold the whole component tree, which would bury the props. */
+    it('prints JSX the way it is written', () => {
+      render(
+        <Panel title="t">
+          <b key="x" title="bold">
+            hi
+          </b>
+          <Greeting name="Ann" />
+          <>text</>
+        </Panel>,
+      );
+
+      expect(() => getRendered(Panel, {title: 'z'})).toThrow(
+        "{ title: 't', children: [ <b key=\"x\" { title: 'bold', children: 'hi' } />, <Greeting { name: 'Ann' } />, <react.fragment { children: 'text' } /> ] }",
+      );
+    });
+
+    /** Props may refer to themselves, and the error must still say what was wrong. */
+    it('prints props that contain a cycle', () => {
+      const details: Record<string, unknown> = {};
+      details.self = details;
+      render(<Detail label="a" details={details} />);
+
+      expect(() => getRendered(Detail, {label: 'z'})).toThrow(
+        "found 0. Rendered Detail instances:\n  { label: 'a', details: { self: [Circular] } }",
+      );
+    });
+  });
+
+  describe('a component that is not stubbed', () => {
+    /** Without this, forgetting mockChildren would make a check that a child is absent pass for free. */
+    it.each([
+      ['getRendered', getRendered],
+      ['queryRendered', queryRendered],
+      ['getAllRendered', getAllRendered],
+      ['queryAllRendered', queryAllRendered],
+    ])('makes %s suggest mockChildren', (_, query) => {
+      expect(() => query(Greeting, {name: 'a'})).toThrow(
+        'Greeting is not stubbed. Did you call mockChildren(Greeting)?',
       );
     });
   });
