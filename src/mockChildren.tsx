@@ -14,7 +14,8 @@ import {
 /**
  * Installs a recording stub on each automocked component, so the test can render a parent
  * with its children replaced and assert on the exact props each child received.
- * Call it at the top level of a test file, after `vi.mock(path)` for each component.
+ * Call it at the top level of a test file. The plugin adds the `vi.mock(path)` each component needs;
+ * without the plugin, write those calls yourself.
  */
 export function mockChildren(...components: Component[]): void {
   // Check every component before installing any, so one error lists them all and nothing is half set up.

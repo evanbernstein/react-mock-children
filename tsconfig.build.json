@@ -9,5 +9,5 @@
     "outDir": "dist"
   },
   "include": [],
-  "files": ["src/index.ts", "src/vitest.ts"]
+  "files": ["src/index.ts", "src/vitest.ts", "src/plugin.ts"]
 }
