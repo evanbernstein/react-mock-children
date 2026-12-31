@@ -43,13 +43,13 @@ export function mockChildren(...components: Component[]): void {
   });
 }
 
-/** Names the unmocked components in one sentence and shows the vi.mock line that fixes them. */
+/** Names the unmocked components in one sentence and shows both fixes: the plugin, and the vi.mock line for a test without it. */
 function describeUnmocked(names: string[]): string {
   const list =
     names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
   const verb = names.length === 1 ? 'is' : 'are';
   const path = names.length === 1 ? `exports ${names[0]}` : 'exports each';
-  return `mockChildren: ${list} ${verb} not mocked. Add vi.mock('<path to the module that ${path}>') at the top of the test file, before mockChildren.`;
+  return `mockChildren: ${list} ${verb} not mocked. Add mockChildrenPlugin() from 'react-mock-children/plugin' to your Vitest config, or add vi.mock('<path to the module that ${path}>') at the top of the test file, before mockChildren.`;
 }
 
 /** React's own objects that it renders as children. Others, such as a memo component, it rejects. */
