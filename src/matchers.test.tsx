@@ -107,6 +107,13 @@ describe('toBeRenderedWith', () => {
     );
   });
 
+  /** Object.groupBy and named regular expression groups return objects without a prototype, which look like any other. */
+  it('passes for an object without a prototype that has the same fields', () => {
+    render(<Detail label="a" details={Object.assign(Object.create(null), {count: 1})} />);
+
+    expect(Detail).toBeRenderedWith({label: 'a', details: {count: 1}});
+  });
+
   /** Elements written twice differ only in React's bookkeeping, which a test cannot reproduce. */
   it('passes for identical JSX', () => {
     render(

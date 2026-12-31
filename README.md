@@ -196,7 +196,7 @@ Props, prop names and arguments are typed from the component, so a wrong one is 
 
 ### `mockChildren(...components)`
 
-Replaces each component with a stub that records its props and renders its `children`.
+Replaces each component with a stub that records its props and renders its `children`, leaving out any that React can't render, such as a function.
 
 - **Call it at the top level of the test file**, and import both it and the components there. The plugin doesn't see calls inside functions or in shared helper files.
 - **The whole module is mocked**, including any other components it exports. For each component, the plugin finds the `import` it came from and adds a `vi.mock` with that path.
@@ -243,6 +243,10 @@ Calls a function prop of the only rendered instance, as the child would, and ret
 await triggerCallback(FileRow, 'onRename', 'notes.txt');
 ```
 
+If the callback makes the page load something with `Suspense` and then keeps working, wait for the loaded content with Testing Library's `findBy` queries.
+
+Don't wrap `triggerCallback` in `act`. It already does that itself, and React logs an error when an async one is awaited inside another `act`.
+
 ### `setup(ui, options?)`
 
 Renders the component and returns everything Testing Library's [`render`](https://testing-library.com/docs/react-testing-library/api/#render) does, plus a [`user`](https://testing-library.com/docs/user-event/intro/) to click and type with. The options are those of `render`.
@@ -263,7 +267,7 @@ expect(row.props.selected).toBe(true);
 | `getAllRendered(Card, props?)`   | throws   | array     | array           |
 | `queryAllRendered(Card, props?)` | `[]`     | array     | array           |
 
-`props` narrows the search to instances with at least those props. The result is the stub's DOM element with the current props on `.props`. An error lists the props of every instance that was rendered.
+`props` narrows the search to instances with at least those props, compared the way the matchers do, except that `undefined` doesn't count as missing. Like the matchers, queries throw for a component without `mockChildren`. The result is the stub's DOM element with the current props on `.props`. An error lists the props of every instance that was rendered.
 
 ## License
 

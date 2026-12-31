@@ -1,5 +1,5 @@
 import {act, configure, getConfig, render, screen} from '@testing-library/react';
-import {type FunctionComponent, StrictMode, memo, startTransition} from 'react';
+import {type FunctionComponent, type ReactNode, StrictMode, memo, startTransition} from 'react';
 import {Greeting} from './__fixtures__/Greeting';
 import {Item} from './__fixtures__/Item';
 import {ItemList} from './__fixtures__/ItemList';
@@ -71,6 +71,33 @@ describe('mockChildren', () => {
     expect(getRendered(Panel).textContent).toBe('inner');
   });
 
+  /** Components such as a translation tag take children that only they can render, and the parent must still be testable. */
+  it.each([
+    ['an object', {count: 1}, ''],
+    ['a function', () => 'rendered', ''],
+    ['an object in a nested list', ['a', ['b', {count: 1}]], 'ab'],
+    ['an object in an element', ['Hello ', <b key="b">{{name: 'Ann'} as never}!</b>], 'Hello !'],
+    [
+      'a function in a fragment',
+      <>
+        {'a'}
+        {(() => 'rendered') as never}
+      </>,
+      'a',
+    ],
+    ['a memo component', memo(Greeting), ''],
+    ['a Map of objects', new Map([['a', {count: 1}]]), 'a'],
+    ['a Set with a function', new Set(['a', () => 'rendered']), 'a'],
+    ['an object among text', ['Total: ', {count: 1}, <b key="b">items</b>], 'Total: items'],
+  ])('leaves out %s passed as children, and still records it', (_, children, text) => {
+    const error = vi.spyOn(console, 'error');
+    render(<Panel title="Hello">{children as ReactNode}</Panel>);
+
+    expect(getRendered(Panel).textContent).toBe(text);
+    expect(getRendered(Panel).props.children).toBe(children);
+    expect(error).not.toHaveBeenCalled();
+  });
+
   /** The test id labels a stub in debug output, so it must be the name React tooling shows. */
   it('prefers displayName over name for the test id', () => {
     render(<Labeled>text</Labeled>);
@@ -83,13 +110,10 @@ describe('mockChildren', () => {
   it('uses the configured Testing Library testIdAttribute', () => {
     const original = getConfig().testIdAttribute;
     configure({testIdAttribute: 'data-test'});
-    try {
-      render(<Panel title="Hello">inner</Panel>);
+    onTestFinished(() => configure({testIdAttribute: original}));
+    render(<Panel title="Hello">inner</Panel>);
 
-      expect(screen.getByTestId('Panel').getAttribute('data-test')).toBe('Panel');
-    } finally {
-      configure({testIdAttribute: original});
-    }
+    expect(screen.getByTestId('Panel').getAttribute('data-test')).toBe('Panel');
   });
 
   describe('props tracking', () => {
@@ -189,8 +213,8 @@ describe('mockChildren', () => {
       expect(getRendered(Wrapper).props.label).toBe('wrapped');
     });
 
-    /** A stubbed wrapper with no instance must not send the reader after a missing mockChildren call. */
-    it.each(wrappers)('omits the mockChildren hint for stubbed %s', (name, Wrapper) => {
+    /** A wrapper has no name of its own, so the error must still say which component is missing. */
+    it.each(wrappers)('names a wrapper around %s that is not rendered', (name, Wrapper) => {
       expect(() => getRendered(Wrapper)).toThrow(new RegExp(`No ${name} is rendered\\.$`));
     });
 

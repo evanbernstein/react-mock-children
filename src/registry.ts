@@ -1,6 +1,6 @@
 /**
  * Shared state between the stubs that mockChildren installs and the queries that read them.
- * Kept in its own module so neither side imports the other.
+ * Kept in its own module because both sides need it.
  */
 
 /**
@@ -36,9 +36,10 @@ export function renderFunction(component: unknown): Component | undefined {
 /**
  * Name used for the stub's test id and in error messages; displayName wins because it is what React
  * tooling shows. Automocking drops a displayName set on a wrapper, so the stub of an automocked
- * wrapper is named by its inner function.
+ * wrapper is named by its inner function. A wrong import can leave the component undefined.
  */
-export function componentName(component: Component): string {
+export function componentName(component: Component | null | undefined): string {
+  if (component === undefined || component === null) return String(component);
   const {displayName} = component as {displayName?: string};
   const inner = renderFunction(component) as {displayName?: string; name?: string} | undefined;
   return displayName || inner?.displayName || inner?.name || 'AnonymousComponent';

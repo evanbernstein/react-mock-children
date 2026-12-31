@@ -52,6 +52,15 @@ describe('relevantProps', () => {
     });
   });
 
+  /** Symbol keys are compared too, so a diff without them would show two equal sides. */
+  it('keeps symbol keys, at every depth', () => {
+    const key = Symbol('key');
+
+    expect(
+      relevantProps({details: {[key]: 1}}, expect.objectContaining({details: {[key]: 2}})),
+    ).toStrictEqual({actual: {details: {[key]: 1}}, expected: {details: {[key]: 2}}});
+  });
+
   /** Other matchers, JSX and class instances have their own printed form, which a copy would lose. */
   it.each([
     ['another matcher', {a: 1}, expect.any(String)],

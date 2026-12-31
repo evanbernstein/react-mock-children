@@ -9,7 +9,6 @@ export default defineConfig({
     // Worktrees under .claude hold copies of the tests, which must not run as part of this checkout.
     exclude: [...configDefaults.exclude, '.claude/**'],
     environment: 'jsdom',
-    clearMocks: true,
     mockReset: true,
     globals: true,
     setupFiles: ['./src/vitest.ts'],

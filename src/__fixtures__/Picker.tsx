@@ -9,3 +9,8 @@ export type PickerProps = {
 export function Picker({title}: PickerProps) {
   return <h2>{title}</h2>;
 }
+
+/** A second component with the same props, for a parent with two children. */
+export function OtherPicker(props: PickerProps) {
+  return <Picker {...props} />;
+}

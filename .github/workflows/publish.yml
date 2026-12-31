@@ -16,8 +16,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.3.6
       # Staged publishing needs npm 11.15 or later, which the latest Node 24 includes.
       - uses: actions/setup-node@v7
         with:
