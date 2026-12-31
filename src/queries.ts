@@ -101,15 +101,21 @@ function findMatches<Props>(
 }
 
 /** True when the component's current mock implementation is one mockChildren installed. */
-function hasStub(component: Component): boolean {
+export function hasStub(component: Component): boolean {
   const target = renderFunction(component);
   if (!vi.isMockFunction(target)) return false;
   const implementation = target.getMockImplementation();
   return implementation !== undefined && stubImplementations.has(implementation);
 }
 
+/** Lists what did render, so every error that concerns a component's instances shows their props alike. */
+export function describeInstances(component: Component, rendered: {props: unknown}[]): string {
+  const lines = rendered.map(({props}) => `  ${format(props)}`).join('\n');
+  return `Rendered ${componentName(component)} instances:\n${lines}`;
+}
+
 /** Builds the error for a query whose match count was out of range; lists what did render so the test author can see why nothing matched. */
-function describeFailure<Props>(
+export function describeFailure<Props>(
   component: Component<Props>,
   partialProps: PartialProps<Props> | undefined,
   quantity: string,
@@ -119,10 +125,7 @@ function describeFailure<Props>(
   const name = componentName(component);
   const matching = partialProps ? ` matching ${format(partialProps)}` : '';
   const header = `Expected ${quantity} rendered ${name}${matching}, found ${found}.`;
-  if (rendered.length > 0) {
-    const lines = rendered.map(({props}) => `  ${format(props)}`).join('\n');
-    return `${header} Rendered ${name} instances:\n${lines}`;
-  }
+  if (rendered.length > 0) return `${header} ${describeInstances(component, rendered)}`;
   const hint = hasStub(component) ? '' : ` Did you call mockChildren(${name})?`;
   return `${header} No ${name} is rendered.${hint}`;
 }

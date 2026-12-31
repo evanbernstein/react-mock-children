@@ -8,5 +8,6 @@ export default defineConfig({
     clearMocks: true,
     mockReset: true,
     globals: true,
+    setupFiles: ['react-mock-children/vitest'],
   },
 });
