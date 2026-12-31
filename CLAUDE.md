@@ -14,3 +14,9 @@ This project's general instructions live in a different repo imported below.
 - Use `bun` / `bunx`, never `npx`.
 - Vitest only for now. The peer range is `^4 || ^5`; CI runs the suite against both.
 - Library source (non-test files under `src/`) imports `vi`, `expect` and `beforeEach` from `vitest` explicitly. Consumers may not enable Vitest globals; only tests here may rely on them.
+
+## Releasing
+
+1. Merge the PR that sets the new version in `package.json`.
+2. Create a GitHub release from `main` with the tag `v<version>`, such as `v0.2.0`. `publish.yml` runs every check and sends the package to npm.
+3. A maintainer approves it under Staged Packages on npmjs.com. Until then it isn't public.
