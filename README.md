@@ -38,11 +38,10 @@ Its test mocks the dialog and checks both sides of the conversation:
 // DeleteFile.test.tsx
 import {screen} from '@testing-library/react';
 import {mockChildren, setup, triggerCallback} from 'react-mock-children';
-import {expect, it, vi} from 'vitest';
+import {expect, it} from 'vitest';
 import {ConfirmDialog} from './ConfirmDialog';
 import {DeleteFile} from './DeleteFile';
 
-vi.mock('./ConfirmDialog');
 mockChildren(ConfirmDialog);
 
 it('asks before deleting, and closes the dialog on cancel', async () => {
@@ -85,18 +84,15 @@ Or with npm:
 npm install --save-dev react-mock-children vitest jsdom @testing-library/react @testing-library/dom @testing-library/user-event
 ```
 
-Add the matchers in a setup file. If you use TypeScript, make sure your `tsconfig.json` includes this file, because it also adds the matchers' types:
-
-```ts
-// vitest.setup.ts
-import 'react-mock-children/vitest';
-```
+Add the plugin to your Vitest config. It lets `mockChildren` mock a component without a `vi.mock` call:
 
 ```ts
 // vitest.config.ts
+import {mockChildrenPlugin} from 'react-mock-children/plugin';
 import {defineConfig} from 'vitest/config';
 
 export default defineConfig({
+  plugins: [mockChildrenPlugin()],
   test: {
     environment: 'jsdom',
     globals: true,
@@ -105,7 +101,94 @@ export default defineConfig({
 });
 ```
 
+Add the matchers in the setup file. If you use TypeScript, make sure your `tsconfig.json` includes this file, because it also adds the matchers' types:
+
+```ts
+// vitest.setup.ts
+import 'react-mock-children/vitest';
+```
+
 Without `globals: true`, Testing Library doesn't clean up between tests, and children from earlier tests are still found. In that case, call its [`cleanup`](https://testing-library.com/docs/react-testing-library/api/#cleanup) in an `afterEach`.
+
+### Without the plugin
+
+The plugin is optional. If you leave it out of the config, write a `vi.mock` for each child yourself, with the same path as its import:
+
+```diff
+- import {expect, it} from 'vitest';
++ import {expect, it, vi} from 'vitest';
+  import {ConfirmDialog} from './ConfirmDialog';
+  import {DeleteFile} from './DeleteFile';
+
++ vi.mock('./ConfirmDialog');
+  mockChildren(ConfirmDialog);
+```
+
+## More examples
+
+These all test a list of files, where each `FileRow` can rename its file:
+
+```tsx
+// FileList.tsx
+import {useState} from 'react';
+import {FileRow} from './FileRow';
+
+export function FileList({rename}: {rename: (from: string, to: string) => Promise<void>}) {
+  const [names, setNames] = useState(['notes.txt', 'photo.png']);
+
+  async function handleRename(from: string, to: string) {
+    await rename(from, to);
+    setNames((current) => current.map((name) => (name === from ? to : name)));
+  }
+
+  return names.map((name) => (
+    <FileRow key={name} name={name} onRename={(to) => handleRename(name, to)} />
+  ));
+}
+```
+
+```tsx
+// FileList.test.tsx
+import {act} from '@testing-library/react';
+import {getRendered, mockChildren, setup} from 'react-mock-children';
+import {expect, it, vi} from 'vitest';
+import {FileList} from './FileList';
+import {FileRow} from './FileRow';
+
+mockChildren(FileRow);
+
+it('shows every file, in order', () => {
+  setup(<FileList rename={vi.fn()} />);
+  expect(FileRow).toBeRenderedWithEach([
+    {name: 'notes.txt', onRename: expect.any(Function)},
+    {name: 'photo.png', onRename: expect.any(Function)},
+  ]);
+});
+
+it('checks only the names', () => {
+  setup(<FileList rename={vi.fn()} />);
+  expect(FileRow).toBeRenderedWithEach([
+    expect.objectContaining({name: 'notes.txt'}),
+    expect.objectContaining({name: 'photo.png'}),
+  ]);
+});
+
+it('renames one file out of several', async () => {
+  const rename = vi.fn().mockResolvedValue(undefined);
+  setup(<FileList rename={rename} />);
+
+  const photo = getRendered(FileRow, {name: 'photo.png'});
+  await act(() => photo.props.onRename('beach.png'));
+
+  expect(rename).toHaveBeenCalledWith('photo.png', 'beach.png');
+  expect(FileRow).toBeRenderedWithEach([
+    expect.objectContaining({name: 'notes.txt'}),
+    expect.objectContaining({name: 'beach.png'}),
+  ]);
+});
+```
+
+`triggerCallback` needs exactly one instance on the page. With several, pick one with `getRendered` and call its prop inside Testing Library's `act`, as above.
 
 ## API
 
@@ -113,9 +196,11 @@ Props, prop names and arguments are typed from the component, so a wrong one is 
 
 ### `mockChildren(...components)`
 
-Replaces each component with a stub that records its props and renders its `children`. Call it at the top level of the test file.
+Replaces each component with a stub that records its props and renders its `children`.
 
-Each component also needs its own `vi.mock('./path')` in the test file, because Vitest only moves that call above the imports if it is written there. `vi.mock` mocks everything the module exports, not only the component.
+- **Call it at the top level of the test file**, and import both it and the components there. The plugin doesn't see calls inside functions or in shared helper files.
+- **The whole module is mocked**, including any other components it exports. For each component, the plugin finds the `import` it came from and adds a `vi.mock` with that path.
+- **You can still write a `vi.mock` yourself**, for example to give a module its own factory. Yours is used instead of the plugin's. [Without the plugin](#without-the-plugin), every component needs one.
 
 Function components work, bare or wrapped in `memo` or `forwardRef`.
 

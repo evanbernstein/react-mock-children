@@ -1,6 +1,6 @@
 {
   "name": "react-mock-children",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Unit-test a React component with its children mocked, and assert on the exact props it passes them.",
   "keywords": [
     "react",
@@ -29,6 +29,10 @@
     "./vitest": {
       "types": "./dist/vitest.d.ts",
       "default": "./dist/vitest.js"
+    },
+    "./plugin": {
+      "types": "./dist/plugin.d.ts",
+      "default": "./dist/plugin.js"
     }
   },
   "files": [
